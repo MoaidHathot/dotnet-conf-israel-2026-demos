@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "description": "Looks through the palantir at places in Middle-earth.",
+  "name": "io.github.MoaidHathot/dotnet-conf-israel-2026-demos",
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "nuget",
+      "identifier": "MiddleEarth.Palantir.Mcp",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [],
+      "environmentVariables": []
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/MoaidHathot/dotnet-conf-israel-2026-demos",
+    "source": "github"
+  }
+}

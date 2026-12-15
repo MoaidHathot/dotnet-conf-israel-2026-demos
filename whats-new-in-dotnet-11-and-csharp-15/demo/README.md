@@ -9,7 +9,8 @@ Same style as always: **one folder per feature, one complete file per incrementa
 - **.NET SDK 11.0.100 or later** (verified with SDK 11.0.101, runtime 11.0.1, on Windows).
 - `git` on the `PATH` (folder 05 queries this repository).
 - Windows for `09 - Static Interface Members on Older Runtimes` (.NET Framework 4.8) and `05 - Process Run and Capture/05 - KillOnParentExit - 00.cs`.
-- Internet the first time, for NuGet packages (Humanizer.Core, System.Linq.Async, Microsoft.Extensions.Logging.Console, the .NET Framework reference assemblies). `prewarm.ps1` restores them all ahead of time.
+- For the "before" side of folder 16 (`dnx`): a .NET SDK 10.0.1xx and an 8.0.x SDK next to SDK 11 (verified with 10.0.116 and 8.0.428).
+- Internet the first time, for NuGet packages (Humanizer.Core, System.Linq.Async, Microsoft.Extensions.Logging.Console, ModelContextProtocol, Microsoft.Extensions.Hosting, the .NET Framework reference assemblies). `prewarm.ps1` restores them all ahead of time.
 
 ## Running a step
 
@@ -30,7 +31,7 @@ File names contain spaces, so quote them. Tab completion works: `dotnet run 01<T
 | `NN - Group - NN[ - detail].cs` | A step. Sort order is presentation order. |
 | `... - error.cs` | **Does not compile on purpose.** The compiler error is the point of the step. |
 | `... - warning.cs` | Compiles, and the **warning** is the point of the step. |
-| Sub-folders (`Models/`, `Helpers/`, `lib/`, `Men/`, ...) | Files pulled in by steps through `#:include`, `#:ref` or `#:project`. Not steps themselves. |
+| Sub-folders (`Models/`, `Helpers/`, `lib/`, `Men/`, ...) | Files pulled in by steps through `#:include`, `#:ref` or `#:project`, or places you `cd` into (`Bree/` and `Moria/` in folder 16). Not steps themselves. |
 | `#!/usr/bin/env dotnet` on line 1 | Marks the entry point of multi-file apps (see CA2266 in folder 02). On Linux/macOS, `chmod +x` and run the file directly. |
 | `<step>.run.json` | Launch profiles for a file-based app (folder 04). |
 
@@ -40,7 +41,7 @@ Demo output uses [Dumpify](https://github.com/MoaidHathot/Dumpify) 0.8.0: `.Dump
 
 | File | What it does |
 | --- | --- |
-| [`Directory.Build.targets`](Directory.Build.targets) | Adds the `Dumpify` package, `global using Dumpify;` and `DumpifyDefaults.cs` to every demo **app** (exe, modern .NET). Libraries and the .NET Framework steps are left alone. File-based apps honor `Directory.Build.*` files, which is itself a nice file-based apps fact to mention. |
+| [`Directory.Build.targets`](Directory.Build.targets) | Adds the `Dumpify` package, `global using Dumpify;` and `DumpifyDefaults.cs` to every demo **app** (exe, modern .NET). Libraries and the .NET Framework steps are left alone, and folder 16's MCP server opts out with its own empty `Directory.Build.targets` (its stdout belongs to the MCP protocol). File-based apps honor `Directory.Build.*` files, which is itself a nice file-based apps fact to mention. |
 | [`DumpifyDefaults.cs`](DumpifyDefaults.cs) | The only configuration: collections of objects render as **columns** (Dumpify 0.8.0's horizontal, LINQPad-style layout), single objects keep the default rows. |
 
 How the demos use it:
@@ -63,7 +64,7 @@ Copying a single step out of this folder? Add `#:package Dumpify@0.8.0` and `usi
 ./prewarm.ps1 -Filter '0[0-5]*'   # only the core demos
 ```
 
-`prewarm.ps1` builds `02 - File-based Apps - Include/libs/Palantir.dll`, then builds **every step** so nothing compiles or restores on stage, and **verifies** each one: `- error.cs` steps must fail, `- warning.cs` steps must warn, and every other step must compile **without warnings** (because `dotnet run` prints warnings on stage). Run it again after any SDK update.
+`prewarm.ps1` builds `02 - File-based Apps - Include/libs/Palantir.dll` and packs folder 16's tool and MCP server into its local feed, then builds **every step** so nothing compiles or restores on stage, and **verifies** each one: `- error.cs` steps must fail, `- warning.cs` steps must warn, and every other step must compile **without warnings** (because `dotnet run` prints warnings on stage). It also prints **stage warnings** for machine problems that would break a demo (folder 16: a missing pinned SDK, or an ambiguous `dotnet new mcpserver`). Run it again after any SDK update.
 
 ## Reset before (and between) demos
 
@@ -78,10 +79,11 @@ Some steps change things on purpose (`dotnet format` rewrites a file), some leav
 
 | What | How |
 | --- | --- |
-| Leftover processes | Stops demo apps that are still running (any file-based app from these folders, for example `02 - Web - 00` on port 5050 or a step waiting for Enter) and `ping 127.0.0.1` processes. Nothing else is touched. |
+| Leftover processes | Stops demo apps that are still running (any file-based app from these folders, for example `02 - Web - 00` on port 5050 or a step waiting for Enter), `ping 127.0.0.1` processes, and folder 16's MCP server if a client left it behind. Nothing else is touched. |
 | Changed files | Restores **every** demo file to its committed state: live edits, `dotnet format`, `dotnet reference add`, even deleted steps. Your changes are **saved with `git stash`**, not discarded: `git stash pop` brings them back. Files that were never committed are listed but left alone. |
-| Generated files | Removes `*.log` files (from `Tee-Object` in folder 15) and `artifacts/` folders (from `dotnet publish`). |
-| Rebuild | Rebuilds the restored steps and, if needed, `libs/Palantir.dll`, so nothing compiles on stage. |
+| Generated files | Removes `*.log` files (from `Tee-Object` in folder 15) and `artifacts/` folders (from `dotnet publish` or `dotnet pack`). |
+| NuGet cache | Removes folder 16's tools (`MiddleEarth.Palantir*`) from the NuGet cache, so the next `dnx` downloads them again. The old approval prompt in folder 16 only appears for tools that aren't cached. |
+| Rebuild | Rebuilds the restored steps and, if needed, `libs/Palantir.dll` and folder 16's packages in `nupkg/`, so nothing compiles on stage. |
 | Session variables | Clears `RING_BEARER`, `DESTINATION`, `QUEST`, `FORCE_COLOR`, `NO_COLOR`, `DOTNET_SYSTEM_CONSOLE_ALLOW_ANSI_COLOR_REDIRECTION`, `DOTNET_CLI_ENABLEAOT` and `DOTNET_LAUNCH_PROFILE`. |
 | Console encoding | Switches the console to UTF-8 if it isn't already, so the Dumpify tables look the same on every run (see [Use a UTF-8 console](#output-dump-with-dumpify)). |
 
@@ -127,8 +129,9 @@ That leaves about 3 to 6 minutes of buffer. Every core folder has a **Short** pa
 | 13 | [Random and EqualityComparer](13%20-%20Random%20and%20EqualityComparer/README.md) | Libraries | Bonus | 2 min | 4 min |
 | 14 | [System.Text.Json](14%20-%20System.Text.Json/README.md) | Libraries | Bonus | 3 min | 5 min |
 | 15 | [Console FORCE_COLOR](15%20-%20Console%20FORCE_COLOR/README.md) | Libraries | Bonus | 2 min | 2 min |
+| 16 | [dnx and .NET Tools](16%20-%20dnx%20and%20.NET%20Tools/README.md) | SDK | Bonus | 3 min | 9 min |
 
-Good bonus picks by remaining time: **2-3 minutes:** 08 (labeled break) or 11 (runtime async stack traces). **5 minutes:** 06 (unions, the headline C# 15 feature) plus 07 (closed hierarchies). Folder 15 pairs naturally with 04 (`dotnet run -e FORCE_COLOR=1`).
+Good bonus picks by remaining time: **2-3 minutes:** 08 (labeled break) or 11 (runtime async stack traces). **3 minutes:** 16's short path (`dnx` without the approval prompt and without `global.json` surprises, the AI-agent angle). **5 minutes:** 06 (unions, the headline C# 15 feature) plus 07 (closed hierarchies). Folder 15 pairs naturally with 04 (`dotnet run -e FORCE_COLOR=1`), and folder 16 with 02 (a file-based app packed as a tool, and the Native AOT CLI again).
 
 ## Troubleshooting
 
@@ -136,4 +139,5 @@ Good bonus picks by remaining time: **2-3 minutes:** 08 (labeled break) or 11 (r
 - **A step suddenly rebuilds or behaves oddly:** file-based app builds are cached under `%TEMP%/dotnet/runfile`. Use `dotnet run --no-cache "<file>"`, or `dotnet clean file-based-apps` to clear the cache.
 - **`03 - Include DLL - 00.cs` can't find `libs/Palantir.dll`:** run `dotnet build lib/Palantir.cs -o libs` in folder 02, or `./prewarm.ps1`.
 - **Unexpected warnings on stage:** run `./prewarm.ps1`; it fails on any step that warns without `- warning` in its name.
-- **A `.csproj` in the current directory:** `dotnet run file.cs` would run that project instead. Stay in the demo folder (the only project here, `Men/Men.csproj`, lives in a sub-folder), or use `dotnet run --file file.cs`.
+- **A `.csproj` in the current directory:** `dotnet run file.cs` would run that project instead. Stay in the demo folder (the only projects here, `Men/Men.csproj` and `Palantir.Mcp/Palantir.Mcp.csproj`, live in sub-folders), or use `dotnet run --file file.cs`.
+- **`dotnet new mcpserver` says templates are conflicting:** an older template package also defines `mcpserver` (on the demo machine: `Microsoft.Extensions.AI.Templates` 9.x). `dotnet new uninstall Microsoft.Extensions.AI.Templates`.

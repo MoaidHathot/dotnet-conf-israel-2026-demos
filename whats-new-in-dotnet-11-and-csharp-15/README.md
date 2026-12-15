@@ -20,6 +20,7 @@ All demos are file-based apps. Start with [demo/README.md](demo/README.md): prer
 | File-based apps: quoted `#:property` values, item metadata | C# 15 static interface members on older runtimes |
 | `dotnet run -e` | C# 15 memory safety (preview) |
 | `Process` run-and-capture helpers | Runtime async, LINQ joins, generic `Random`, `EqualityComparer<T>.Create`, System.Text.Json, `FORCE_COLOR` |
+| | `dnx` and .NET tools: no approval prompt, independent of `global.json`, faster tool dispatch, the MCP server template in the SDK |
 
 ## Resources
 

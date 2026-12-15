@@ -1,0 +1,9 @@
+<Project>
+
+  <!--
+    Intentionally empty. It stops the demo-wide ../../Directory.Build.targets (Dumpify) from applying,
+    so this MCP server stays exactly what 'dotnet new mcpserver' generated. Its stdout belongs to the
+    MCP protocol anyway.
+  -->
+
+</Project>

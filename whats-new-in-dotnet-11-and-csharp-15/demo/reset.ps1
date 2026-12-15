@@ -13,14 +13,18 @@
     1. Stops leftover demo processes:
          - file-based apps started from these demo folders that are still running, for example the
            web app from folder 04 still holding port 5050, or a step still waiting for Enter;
-         - the 'ping 127.0.0.1' processes that the Process demos (folder 05) start.
+         - the 'ping 127.0.0.1' processes that the Process demos (folder 05) start;
+         - MCP servers from folder 16 whose client didn't shut them down.
     2. Restores every demo file to its committed state. Nothing is thrown away: local changes
        (live edits, 'dotnet format', 'dotnet reference add', ...) are saved with 'git stash',
        so 'git stash pop' brings them back.
     3. Removes generated files: *.log files (Tee-Object in folder 15) and 'artifacts' folders
-       ('dotnet publish' of a file-based app).
-    4. Rebuilds what the reset touched, so nothing compiles on stage: the restored steps, and
-       libs/Palantir.dll (used by '#:include libs/Palantir.dll') when it's missing or its source was restored.
+       ('dotnet publish' or 'dotnet pack' of a file-based app). Also removes folder 16's tools
+       (MiddleEarth.Palantir*) from the NuGet cache, so the next 'dnx' downloads them again: the
+       old approval prompt in folder 16, step 01, only appears for tools that aren't cached.
+    4. Rebuilds what the reset touched, so nothing compiles on stage: the restored steps,
+       libs/Palantir.dll (used by '#:include libs/Palantir.dll') when it's missing or its source was restored,
+       and folder 16's packages in nupkg/ when they're missing or their sources were restored.
     5. Clears the environment variables the demos set in the session, for example DOTNET_CLI_ENABLEAOT
        (fast launch demo) or RING_BEARER (the 'old way' before 'dotnet run -e'). This only affects your
        session when you run the script directly (./reset.ps1), not through 'pwsh -File'.
@@ -51,6 +55,9 @@ $ErrorActionPreference = 'Stop'
 $demoRoot = $PSScriptRoot
 $includeFolder = Join-Path $demoRoot '02 - File-based Apps - Include'
 $palantirSource = '02 - File-based Apps - Include/lib/Palantir.cs'
+$toolsFolderName = '16 - dnx and .NET Tools'
+$toolsFolder = Join-Path $demoRoot $toolsFolderName
+$dnxPackageIds = @('middleearth.palantir', 'middleearth.palantir.mcp')
 $demoPort = 5050
 $demoVariables = @(
     'RING_BEARER', 'DESTINATION', 'QUEST',
@@ -96,7 +103,16 @@ foreach ($ping in $pings) {
     }
 }
 
-if ($demoApps.Count + $pings.Count -eq 0) {
+$mcpServers = @(Get-Process -Name dotnet -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'middleearth\.palantir\.mcp' })
+foreach ($server in $mcpServers) {
+    $description = "MCP server (PID $($server.Id))"
+    if ($PSCmdlet.ShouldProcess($description, 'Stop demo MCP server')) {
+        Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+        Write-Host "  stopped $description"
+    }
+}
+
+if ($demoApps.Count + $pings.Count + $mcpServers.Count -eq 0) {
     Write-Host '  nothing running'
 }
 
@@ -160,6 +176,24 @@ if ($generated.Count -eq 0) {
     Write-Host '  nothing to remove'
 }
 
+Write-Host 'Removing the dnx demo tools from the NuGet cache...' -ForegroundColor Cyan
+$globalPackages = "$(dotnet nuget locals global-packages --list 2>$null)" -replace '^global-packages:\s*', ''
+if (-not $globalPackages -or -not (Test-Path -LiteralPath $globalPackages)) {
+    $globalPackages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $HOME '.nuget' 'packages' }
+}
+
+$cachedTools = @(foreach ($id in $dnxPackageIds) { Get-Item -LiteralPath (Join-Path $globalPackages $id) -ErrorAction SilentlyContinue })
+foreach ($tool in $cachedTools) {
+    if ($PSCmdlet.ShouldProcess($tool.FullName, 'Remove from the NuGet cache')) {
+        Remove-Item -LiteralPath $tool.FullName -Recurse -Force
+        Write-Host "  removed $($tool.Name), so the next dnx downloads it again"
+    }
+}
+
+if ($cachedTools.Count -eq 0) {
+    Write-Host '  nothing cached'
+}
+
 Write-Host 'Rebuilding...' -ForegroundColor Cyan
 $palantirDll = Join-Path $includeFolder 'libs' 'Palantir.dll'
 $buildPalantir = (-not (Test-Path -LiteralPath $palantirDll)) -or ($changed -contains $palantirSource)
@@ -195,7 +229,30 @@ foreach ($file in $stepsToBuild) {
     }
 }
 
-if (-not $buildPalantir -and $stepsToBuild.Count -eq 0) {
+$packages = @(
+    @{ Source = '00 - Tool - 00 - palantir.cs'; Package = 'MiddleEarth.Palantir.1.0.0.nupkg'; Changed = $changed -contains "$toolsFolderName/00 - Tool - 00 - palantir.cs" },
+    @{ Source = 'Palantir.Mcp'; Package = 'MiddleEarth.Palantir.Mcp.1.0.0.nupkg'; Changed = @($changed | Where-Object { $_.StartsWith("$toolsFolderName/Palantir.Mcp/") }).Count -gt 0 }
+)
+$packagesToPack = @($packages | Where-Object { $_.Changed -or -not (Test-Path -LiteralPath (Join-Path $toolsFolder 'nupkg' $_.Package)) })
+foreach ($package in $packagesToPack) {
+    if ($PSCmdlet.ShouldProcess("$toolsFolderName/nupkg/$($package.Package)", "Pack from $($package.Source)")) {
+        Push-Location -LiteralPath $toolsFolder
+        try {
+            dotnet pack $package.Source --output nupkg | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "  packed $toolsFolderName/nupkg/$($package.Package)"
+            }
+            else {
+                Write-Warning "Failed to pack $($package.Source)."
+            }
+        }
+        finally {
+            Pop-Location
+        }
+    }
+}
+
+if (-not $buildPalantir -and $stepsToBuild.Count -eq 0 -and $packagesToPack.Count -eq 0) {
     Write-Host '  nothing to rebuild'
 }
 
