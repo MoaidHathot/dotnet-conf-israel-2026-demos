@@ -1,0 +1,14 @@
+<Project>
+
+  <!--
+    Every demo app gets a LINQPad-style .Dump() from Dumpify (https://github.com/MoaidHathot/Dumpify).
+    It's the output utility, not part of any demo. Libraries (lib/*.cs, Men/Men.csproj) and the
+    .NET Framework demos are left alone.
+  -->
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
+    <PackageReference Include="Dumpify" Version="0.8.0" />
+    <Using Include="Dumpify" />
+    <Compile Include="$(MSBuildThisFileDirectory)DumpifyDefaults.cs" />
+  </ItemGroup>
+
+</Project>

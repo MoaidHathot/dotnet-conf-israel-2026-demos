@@ -1,0 +1,19 @@
+{
+  "profiles": {
+    "Shire": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "RING_BEARER": "Bilbo",
+        "DESTINATION": "Rivendell"
+      }
+    },
+    "Mordor": {
+      "commandName": "Project",
+      "commandLineArgs": "--built-for $(TargetFramework)",
+      "environmentVariables": {
+        "RING_BEARER": "Frodo",
+        "DESTINATION": "Mount Doom"
+      }
+    }
+  }
+}
