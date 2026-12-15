@@ -28,7 +28,7 @@
 
 - `../prewarm.ps1` packs `00 - Tool - 00 - palantir.cs` and `Palantir.Mcp` into `nupkg/`, the local package feed every step uses (`*.nupkg` is git-ignored). It also checks the machine and prints **stage warnings** if `Bree/` or `Moria/` pin an SDK that isn't installed, or if `dotnet new mcpserver` is ambiguous. It never runs `dnx`, so the tools stay out of the NuGet cache.
 - **Run `../reset.ps1` after rehearsing.** The old approval prompt (step `01`) only appears for a tool that isn't in the NuGet cache yet, and the reset removes `MiddleEarth.Palantir*` from it.
-- **Template conflict:** if `dotnet new list mcp` shows two `mcpserver` templates, an older template package is installed (on the demo machine: `Microsoft.Extensions.AI.Templates` 9.7.2-preview) and `dotnet new mcpserver` fails with `Unable to resolve the template, the following installed templates are conflicting`. Fix it before the talk: `dotnet new uninstall Microsoft.Extensions.AI.Templates`.
+- **Template conflict:** if `dotnet new list mcp` shows two `mcpserver` templates, an older template package is installed, for example `Microsoft.Extensions.AI.Templates` 9.x (the demo machine had 9.7.2-preview), and `dotnet new mcpserver` fails with `Unable to resolve the template, the following installed templates are conflicting`. Fix it before the talk: update the package with `dotnet new install Microsoft.Extensions.AI.Templates@11.1.0-preview.3.26607.12` (11.x only contains `aichatweb`), or uninstall it with `dotnet new uninstall Microsoft.Extensions.AI.Templates`.
 - Needs a .NET SDK **10.0.1xx** (for `Bree/`) and **8.0.x** (for `Moria/`). The demo machine has 10.0.116 and 8.0.428.
 
 ## Folder layout

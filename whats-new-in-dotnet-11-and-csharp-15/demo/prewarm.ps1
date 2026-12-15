@@ -79,7 +79,7 @@ if ($toolsFolderName -like $Filter) {
         $templates = dotnet new mcpserver --dry-run --name Rivendell.Mcp --output ([System.IO.Path]::GetTempPath()) 2>&1 | Out-String
         if ($LASTEXITCODE -ne 0) {
             $conflicts = ($templates -split "`r?`n" | Where-Object { $_ -match '\bmcpserver\b' } | ForEach-Object { '    ' + $_.Trim() }) -join "`n"
-            $stageWarnings.Add("'dotnet new mcpserver' fails (step 04). An older template package also defines 'mcpserver'; uninstall it with 'dotnet new uninstall <package>':`n$conflicts")
+            $stageWarnings.Add("'dotnet new mcpserver' fails (step 04). An older template package also defines 'mcpserver'. Update it (Microsoft.Extensions.AI.Templates 11.x no longer contains it) or uninstall it with 'dotnet new uninstall <package>':`n$conflicts")
         }
     }
     finally {
